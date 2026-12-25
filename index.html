@@ -1,0 +1,139 @@
+<!doctype html>
+<html lang="es">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1" />
+  <meta name="theme-color" content="#0b0f17" />
+  <title>Pelota Jedi</title>
+  <link
+    rel="icon"
+    type="image/svg+xml"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Cdefs%3E%3CradialGradient id='g' cx='38%25' cy='32%25' r='65%25'%3E%3Cstop offset='0%25' stop-color='%23fecaca'/%3E%3Cstop offset='45%25' stop-color='%23ef4444'/%3E%3Cstop offset='100%25' stop-color='%237f1d1d'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect width='128' height='128' rx='28' fill='%230b0f17'/%3E%3Cpath d='M22 86 Q44 96 64 74' fill='none' stroke='%23ef4444' stroke-opacity='0.45' stroke-width='12' stroke-linecap='round'/%3E%3Ccircle cx='74' cy='58' r='34' fill='url(%23g)'/%3E%3C/svg%3E"
+  />
+  <link
+    rel="apple-touch-icon"
+    href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Cdefs%3E%3CradialGradient id='g' cx='38%25' cy='32%25' r='65%25'%3E%3Cstop offset='0%25' stop-color='%23fecaca'/%3E%3Cstop offset='45%25' stop-color='%23ef4444'/%3E%3Cstop offset='100%25' stop-color='%237f1d1d'/%3E%3C/radialGradient%3E%3C/defs%3E%3Crect width='128' height='128' rx='28' fill='%230b0f17'/%3E%3Cpath d='M22 86 Q44 96 64 74' fill='none' stroke='%23ef4444' stroke-opacity='0.45' stroke-width='12' stroke-linecap='round'/%3E%3Ccircle cx='74' cy='58' r='34' fill='url(%23g)'/%3E%3C/svg%3E"
+  />
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      background: #0b0f17;
+      color: #e5e7eb;
+      font-family: system-ui, -apple-system, sans-serif;
+      display: flex;
+      flex-direction: column;
+      height: 100dvh;
+      touch-action: manipulation;
+    }
+    header {
+      padding: 12px 16px;
+      display: flex;
+      justify-content: space-between;
+      align-items: center;
+      border-bottom: 1px solid #1f2937;
+      font-size: 14px;
+    }
+    .controls { display: flex; gap: 8px; }
+    button {
+      background: #1f2937;
+      color: #fff;
+      border: 1px solid #374151;
+      border-radius: 10px;
+      padding: 8px 12px;
+      font-size: 14px;
+    }
+    canvas { flex: 1; width: 100%; display: block; }
+  </style>
+</head>
+<body>
+  <header>
+    <span>Toca para lanzar</span>
+    <div class="controls">
+      <button id="pauseBtn">Pausa</button>
+      <button id="resetBtn">Reiniciar</button>
+    </div>
+  </header>
+  <canvas id="c"></canvas>
+  <script>
+    const canvas = document.getElementById("c");
+    const ctx = canvas.getContext("2d");
+    const pauseBtn = document.getElementById("pauseBtn");
+    const resetBtn = document.getElementById("resetBtn");
+
+    let w, h, paused = false;
+    const trail = [];
+    const ball = { x: 120, y: 120, vx: 220, vy: 0, r: 22, gravity: 980, bounce: 0.78 };
+
+    function resize() {
+      const dpr = window.devicePixelRatio || 1;
+      w = canvas.clientWidth;
+      h = canvas.clientHeight;
+      canvas.width = w * dpr;
+      canvas.height = h * dpr;
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      ball.x = Math.min(Math.max(ball.x, ball.r), w - ball.r);
+      ball.y = Math.min(Math.max(ball.y, ball.r), h - ball.r);
+    }
+    window.addEventListener("resize", resize);
+    resize();
+
+    canvas.addEventListener("pointerdown", (e) => {
+      const rect = canvas.getBoundingClientRect();
+      ball.x = e.clientX - rect.left;
+      ball.y = e.clientY - rect.top;
+      ball.vx = (Math.random() - 0.5) * 600;
+      ball.vy = -260;
+    });
+
+    pauseBtn.onclick = () => {
+      paused = !paused;
+      pauseBtn.textContent = paused ? "Seguir" : "Pausa";
+    };
+    resetBtn.onclick = () => {
+      ball.x = w * 0.3; ball.y = h * 0.2; ball.vx = 220; ball.vy = 0; trail.length = 0;
+    };
+
+    let last = performance.now();
+    function loop(now) {
+      const dt = Math.min((now - last) / 1000, 0.033);
+      last = now;
+
+      if (!paused) {
+        ball.vy += ball.gravity * dt;
+        ball.x += ball.vx * dt;
+        ball.y += ball.vy * dt;
+
+        if (ball.x + ball.r > w) { ball.x = w - ball.r; ball.vx *= -ball.bounce; }
+        if (ball.x - ball.r < 0) { ball.x = ball.r; ball.vx *= -ball.bounce; }
+        if (ball.y + ball.r > h) { ball.y = h - ball.r; ball.vy *= -ball.bounce; ball.vx *= 0.98; }
+        if (ball.y - ball.r < 0) { ball.y = ball.r; ball.vy *= -ball.bounce; }
+
+        trail.push({ x: ball.x, y: ball.y });
+        if (trail.length > 28) trail.shift();
+      }
+
+      ctx.fillStyle = "#0b0f17";
+      ctx.fillRect(0, 0, w, h);
+
+      trail.forEach((p, i) => {
+        const alpha = (i + 1) / trail.length * 0.35;
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, ball.r * (0.4 + 0.6 * (i / trail.length)), 0, Math.PI * 2);
+        ctx.fillStyle = `rgba(239, 68, 68, ${alpha})`;
+        ctx.fill();
+      });
+
+      const grad = ctx.createRadialGradient(ball.x - 6, ball.y - 6, 4, ball.x, ball.y, ball.r);
+      grad.addColorStop(0, "#fca5a5");
+      grad.addColorStop(1, "#dc2626");
+      ctx.beginPath();
+      ctx.arc(ball.x, ball.y, ball.r, 0, Math.PI * 2);
+      ctx.fillStyle = grad;
+      ctx.fill();
+
+      requestAnimationFrame(loop);
+    }
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
